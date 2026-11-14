@@ -9,9 +9,24 @@
 #include <QFile>
 #include <QFileInfo>
 
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/stat.h>
+
 namespace fm {
 
 namespace {
+
+// 将源的权限与时间戳（atime/mtime）恢复到目标路径，保证复制/移动后保持不变。
+// chmod/utimensat 对文件与目录均适用；失败时静默忽略（不影响复制结果）。
+void restoreMetadata(const QString &dst, const struct stat &st)
+{
+    ::chmod(QFile::encodeName(dst).constData(), st.st_mode & 07777);
+    struct timespec ts[2];
+    ts[0] = st.st_atim;
+    ts[1] = st.st_mtim;
+    ::utimensat(AT_FDCWD, QFile::encodeName(dst).constData(), ts, 0);
+}
 
 // 递归计算路径的总字节数
 qint64 countBytes(const QString &path)
@@ -33,6 +48,10 @@ qint64 countBytes(const QString &path)
 int copyFileChunked(const QString &src, const QString &dst, qint64 *processedBytes,
                     qint64 totalBytes, FileJob *job, const QString &fileName)
 {
+    // 复制前捕获源元数据（读取源文件可能更新其 atime）
+    struct stat srcSt;
+    const bool haveMetadata = ::stat(QFile::encodeName(src).constData(), &srcSt) == 0;
+
     QFile srcFile(src);
     if (!srcFile.open(QIODevice::ReadOnly)) return -1;
     QFile dstFile(dst);
@@ -71,6 +90,8 @@ int copyFileChunked(const QString &src, const QString &dst, qint64 *processedByt
     }
     srcFile.close();
     dstFile.close();
+    if (haveMetadata)
+        restoreMetadata(dst, srcSt);
     return 0;
 }
 
@@ -92,6 +113,9 @@ int copyRecursively(const QString &src, const QString &dst, QString *error, qint
         return 0;
     }
     QDir().mkpath(dst);
+    // 复制前捕获源目录元数据（其 atime 可能在遍历中被更新）
+    struct stat srcSt;
+    const bool haveMetadata = ::stat(QFile::encodeName(src).constData(), &srcSt) == 0;
     QDir srcDir(src);
     const QStringList entries =
         srcDir.entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
@@ -101,6 +125,9 @@ int copyRecursively(const QString &src, const QString &dst, QString *error, qint
         const int ret = copyRecursively(s, d, error, processedBytes, totalBytes, job);
         if (ret != 0) return ret;
     }
+    // 所有子项复制完成后恢复目录元数据（创建子项会改变目录的 mtime）
+    if (haveMetadata)
+        restoreMetadata(dst, srcSt);
     return 0;
 }
 
@@ -197,7 +224,11 @@ bool CopyMoveJob::execute(QString *error)
         if (isCanceled()) break;
 
         if (isMove_) {
-            if (!QFile::rename(p.first, p.second)) {
+            // 使用 POSIX rename 而非 QFile::rename：后者在 rename(2) 失败时
+            // 会内部退化为"复制+删除"且不保留时间戳/权限，导致下面的元数据
+            // 恢复路径被绕过；::rename 跨设备时仅返回 EXDEV 失败。
+            if (::rename(QFile::encodeName(p.first).constData(),
+                         QFile::encodeName(p.second).constData()) != 0) {
                 // 跨设备，复制+删除
                 const int ret =
                     copyRecursively(p.first, p.second, error, &processedBytes, totalBytes_, this);
