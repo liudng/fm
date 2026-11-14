@@ -16,7 +16,12 @@ class FileListView : public QTreeView
 public:
     explicit FileListView(QWidget *parent = nullptr);
 
+    void setModel(QAbstractItemModel *model) override;
+
     void setColumnConfig(const QList<int> &visibleColumns, const QMap<int, int> &columnWidths);
+
+    // 更新 ".." 行的整行跨列状态（模型重置/排序/列配置变化后自动调用）
+    void updateParentRowSpan();
 
 signals:
     void openRequested(const QModelIndex &proxyIndex);

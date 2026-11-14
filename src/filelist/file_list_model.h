@@ -60,6 +60,7 @@ public:
     // 行数据访问
     FileItem itemAt(const QModelIndex &index) const;
     bool isParentRow(const QModelIndex &index) const;
+    bool hasParentRow() const; // 是否存在 ".." 行（非根目录时为真）
 
     // QAbstractItemModel 接口
     QModelIndex index(int row, int column, const QModelIndex &parent = {}) const override;
@@ -76,8 +77,6 @@ signals:
     void loadError(const QString &errorMsg);
 
 private:
-    // 行号 0 永远为 ".."（若 hasParent_ 为真）
-    bool hasParentRow() const;
     int parentRowOffset() const; // 0 或 1
     void loadDirectory();
 

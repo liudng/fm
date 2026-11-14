@@ -27,6 +27,31 @@ FileListView::FileListView(QWidget *parent) : QTreeView(parent)
     header()->setStretchLastSection(false);
 }
 
+void FileListView::setModel(QAbstractItemModel *model)
+{
+    if (auto *old = this->model())
+        old->disconnect(this);
+    QTreeView::setModel(model);
+    if (model) {
+        // 模型重置（切换目录/刷新）与排序（layoutChanged）都会重建视图内部行缓存，
+        // 导致 setFirstColumnSpanned 设置的跨列状态丢失，需重新应用
+        connect(model, &QAbstractItemModel::modelReset, this, &FileListView::updateParentRowSpan);
+        connect(model, &QAbstractItemModel::layoutChanged, this, &FileListView::updateParentRowSpan);
+    }
+    updateParentRowSpan();
+}
+
+void FileListView::updateParentRowSpan()
+{
+    auto *proxy = qobject_cast<FileListSortProxy *>(model());
+    auto *src = proxy ? qobject_cast<FileListModel *>(proxy->sourceModel()) : nullptr;
+    // ".." 行固定位于第 0 行（排序代理保证其始终最前）。
+    // Icon 列隐藏时不跨列：QTreeView 用逻辑第 0 列绘制跨列行，该列隐藏后整行会渲染为空白；
+    // 此时退回普通行，".." 仍显示在 Name 列。
+    const bool span = src && src->hasParentRow() && !isColumnHidden(FileListModel::ColIcon);
+    setFirstColumnSpanned(0, {}, span);
+}
+
 void FileListView::setColumnConfig(const QList<int> &visibleColumns,
                                    const QMap<int, int> &columnWidths)
 {
@@ -54,6 +79,8 @@ void FileListView::setColumnConfig(const QList<int> &visibleColumns,
             header()->setMinimumSectionSize(20);
         }
     }
+    // Icon 列显隐可能变化，需同步 ".." 行的跨列状态
+    updateParentRowSpan();
 }
 
 void FileListView::mouseDoubleClickEvent(QMouseEvent *event)

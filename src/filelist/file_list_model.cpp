@@ -186,11 +186,12 @@ QVariant FileListModel::data(const QModelIndex &index, int role) const
     if (row == 0 && hasParentRow()) {
         if (role == IsParentRowRole) return true;
         if (role == Qt::DisplayRole) {
-            if (col == ColName) return QStringLiteral("..");
+            // ColName：普通行渲染；
+            // ColIcon：整行跨列时（setFirstColumnSpanned）QTreeView 用逻辑第 0 列
+            // （Icon 列）的数据绘制整行，故此列也需返回 ".."；
+            // DecorationRole 不返回图标，跨列行仅显示 ".." 文本
+            if (col == ColName || col == ColIcon) return QStringLiteral("..");
             return {};
-        }
-        if (role == Qt::DecorationRole && col == ColIcon) {
-            return iconProvider().icon(QFileIconProvider::Folder);
         }
         if (role == FileItemRole) return {};
         if (role == IsParentRowRole) return true;

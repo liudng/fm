@@ -705,6 +705,7 @@ public:
 
     FileItem itemAt(const QModelIndex &index) const;
     bool isParentRow(const QModelIndex &index) const;
+    bool hasParentRow() const;    // 是否存在 ".." 行（非根目录）
 
 signals:
     void pathChanged(const QString &path);
@@ -720,6 +721,7 @@ private:
 ```
 - 默认排序列为 `ColName`（升序），由 PanelWidget 在 addTab 时通过 `view->header()->setSortIndicator(ColName, AscendingOrder)` 设置。
 - 时间列的显示格式由 `dateTimeFormat_` 控制，`setDateTimeFormat()` 触发 `dataChanged` 信号通知所有时间列（ColCreated 至 ColStatusChanged）重绘。
+- ".." 行的 `DisplayRole` 在 `ColName` 与 `ColIcon` 上均返回 `".."`：整行跨列时 QTreeView 用逻辑第 0 列（ColIcon）的数据绘制整行，需由该列提供文本；该行 `DecorationRole` 不返回图标，跨列行仅显示 ".." 文本。
 
 #### `FileListSortProxy`（QSortFilterProxyModel）
 **职责**：处理列头排序、次要排序（保留上次排序条件）、".."行始终位于首行；数值/日期列按实际值排序
@@ -751,7 +753,9 @@ class FileListView : public QTreeView {
 public:
     FileListView(QWidget *parent = nullptr);
 
+    void setModel(QAbstractItemModel *model) override;  // 连接 modelReset/layoutChanged 以维持 ".." 行跨列
     void setColumnConfig(const ColumnConfig &config);   // 可见性/顺序/列宽（像素）
+    void updateParentRowSpan();                         // 重新应用 ".." 行整行跨列
 
 signals:
     void openRequested(const QModelIndex &index);       // 双击/回车
@@ -767,6 +771,7 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
 };
 ```
+- **".." 行整行跨列**：`updateParentRowSpan()` 调用 `setFirstColumnSpanned(0, {}, span)` 将第 0 行合并为跨所有列的单元格（QTreeView 原生能力，用逻辑第 0 列即 Icon 列的数据绘制整行，故模型在 ColIcon 上也返回 ".."）。模型重置（切换目录/刷新）与排序（layoutChanged）会丢失跨列状态，故 `setModel()` 中连接 `modelReset`/`layoutChanged` 信号自动重新应用；`setColumnConfig()` 末尾也会调用（Icon 列显隐变化）。Icon 列隐藏时跨列行会渲染为空白，此时退回普通行（span=false），".." 显示在 Name 列。
 
 #### `ColumnManager`（单例）
 **职责**：列可见性、列顺序、列宽（像素）的全局管理与持久化；监听 QHeaderView 的 sectionResized/sectionMoved 信号实现"调整一处影响所有选项卡"
