@@ -23,6 +23,7 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QHeaderView>
 #include <QIcon>
 #include <QItemSelection>
@@ -32,6 +33,7 @@
 #include <QPainter>
 #include <QSet>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace fm {
@@ -87,16 +89,21 @@ PanelWidget::PanelWidget(PanelId id, QWidget *parent) : QWidget(parent), id_(id)
                 }
             });
 
-    // 文件操作完成后自动刷新受影响的目录
+    // 文件变更自动刷新管线：QFileSystemWatcher（Linux 下为 inotify，事件推送、无轮询开销）
+    // + 300ms 防抖合并事件风暴；可见 tab 立即 reload，非可见 tab 仅记 dirty 标记，
+    // 在切换到该 tab 或面板重新显示时补刷
+    watcher_ = new QFileSystemWatcher(this);
+    connect(watcher_, &QFileSystemWatcher::directoryChanged, this,
+            &PanelWidget::onDirectoryChanged);
+
+    debounceTimer_ = new QTimer(this);
+    debounceTimer_->setSingleShot(true);
+    debounceTimer_->setInterval(300);
+    connect(debounceTimer_, &QTimer::timeout, this, &PanelWidget::onDebounceTimeout);
+
+    // 内部文件操作完成后同样进入防抖管线（与外部变更统一处理）
     connect(FileOperations::instance(), &FileOperations::directoryChanged, this,
-            [this](const QString &dir) {
-                // 检查所有选项卡是否在该目录下
-                for (const auto &td : std::as_const(tabs_)) {
-                    if (td.model && td.model->path() == dir) {
-                        td.model->reload();
-                    }
-                }
-            });
+            &PanelWidget::onDirectoryChanged);
 
     // 监听配置变更（隐藏文件、列设置、选项卡关闭按钮）
     auto *cfg = ConfigManager::instance();
@@ -240,6 +247,8 @@ int PanelWidget::addTab(const QString &path, int index)
                 break;
             }
         }
+        // 路径变化后同步监视集合（addTab 导入与 navigateTo 导航都会走到这里）
+        updateWatchedPaths();
         emit pathChanged(p);
     });
 
@@ -250,6 +259,10 @@ int PanelWidget::addTab(const QString &path, int index)
             emit selectionChanged();
         });
     }
+
+    // 初始目录加入监视：addTab 中 setPath 发射 pathChanged 时上面的 connect 尚未建立，
+    // 必须在此显式同步一次监视集合
+    updateWatchedPaths();
 
     emit tabCountChanged();
     return index;
@@ -308,6 +321,8 @@ void PanelWidget::closeTab(int index)
     delete view;
     // 从 tabBar 移除（可能触发 currentChanged；此时 tabs_ 已与新结构一致）
     tabBar_->removeTab(index);
+    // 同步监视集合（该目录可能不再被任何选项卡使用）
+    updateWatchedPaths();
     // 确保 current index 有效（删除当前 tab 后 Qt 会自动选相邻项，这里兜底）
     if (tabBar_->currentIndex() < 0 && tabs_.size() > 0) {
         tabBar_->setCurrentIndex(qMin(index, tabs_.size() - 1));
@@ -391,6 +406,8 @@ void PanelWidget::onTabChanged(int index)
 {
     if (index < 0 || index >= tabs_.size()) return;
     stack_->setCurrentIndex(index);
+    // 切换到隐藏期间被标记过期的 tab：立即补一次刷新
+    flushDirtyActiveTab();
     updateActionStates();
     emit activeTabChanged(index);
     emit pathChanged(tabs_.at(index).model->path());
@@ -476,6 +493,68 @@ void PanelWidget::refresh()
     int idx = activeTabIndex();
     if (idx < 0 || idx >= tabs_.size()) return;
     tabs_.at(idx).model->reload();
+}
+
+// === 文件变更自动刷新（防抖 + 非可见 tab 延迟刷新） ===
+
+void PanelWidget::onDirectoryChanged(const QString &dir)
+{
+    if (dir.isEmpty()) return;
+    pendingDirs_.insert(QDir::cleanPath(dir));
+    // 重新启动防抖计时：事件风暴（如批量复制上千文件）期间持续重置，
+    // 静默 300ms 后只触发一次刷新
+    debounceTimer_->start();
+}
+
+void PanelWidget::onDebounceTimeout()
+{
+    if (pendingDirs_.isEmpty()) return;
+    for (auto &td : tabs_) {
+        if (!td.model || td.model->path().isEmpty()) continue;
+        if (!pendingDirs_.contains(QDir::cleanPath(td.model->path()))) continue;
+        if (td.view && td.view->isVisible()) {
+            td.model->reload(); // 可见 tab：立即刷新
+        } else {
+            td.dirty = true; // 非可见 tab：仅标记，切换/面板显示时补刷
+        }
+    }
+    pendingDirs_.clear();
+}
+
+void PanelWidget::flushDirtyActiveTab()
+{
+    const int idx = activeTabIndex();
+    if (idx < 0 || idx >= tabs_.size()) return;
+    auto &td = tabs_[idx];
+    if (td.dirty && td.model) {
+        td.dirty = false;
+        td.model->reload();
+    }
+}
+
+void PanelWidget::updateWatchedPaths()
+{
+    if (!watcher_) return;
+    QSet<QString> want;
+    for (const auto &td : std::as_const(tabs_)) {
+        if (td.model && !td.model->path().isEmpty())
+            want.insert(QDir::cleanPath(td.model->path()));
+    }
+    // 增量 diff：不再使用的路径移除，新增路径添加
+    const QStringList current = watcher_->directories();
+    for (const QString &p : current) {
+        if (!want.contains(QDir::cleanPath(p))) watcher_->removePath(p);
+    }
+    for (const QString &p : std::as_const(want)) {
+        if (!current.contains(p)) watcher_->addPath(p); // 目录已删除时返回 false，忽略
+    }
+}
+
+void PanelWidget::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    // 面板从隐藏恢复显示：补刷隐藏期间被标记过期的活动选项卡
+    flushDirtyActiveTab();
 }
 
 void PanelWidget::openPath(const QString &path)
@@ -794,6 +873,8 @@ void PanelWidget::clearAllTabs()
         delete view;
         tabBar_->removeTab(tabBar_->count() - 1);
     }
+    // 清空所有 tab 后同步监视集合
+    updateWatchedPaths();
     emit tabCountChanged();
 }
 

@@ -509,6 +509,7 @@ struct TabData {
     FileListSortProxy *proxy = nullptr;
     QList<QString> history;     // 导航历史（每选项卡独立）
     int historyIndex = -1;      // 当前历史位置
+    bool dirty = false;         // 非可见期间目录内容已变化，待补刷
 };
 
 class PanelWidget : public QWidget {
@@ -594,6 +595,11 @@ private:
     QStackedWidget *stack_;        // 每个选项卡一个 FileListView
     QList<TabData> tabs_;          // 与选项卡栏顺序同步
 
+    // 文件变更自动刷新（inotify 推送，空闲时零轮询开销）
+    QFileSystemWatcher *watcher_;        // 监视所有选项卡当前目录
+    QTimer *debounceTimer_;              // 300ms 防抖，合并事件风暴
+    QSet<QString> pendingDirs_;          // 防抖期间累计变化目录
+
     // 持久化 QAction（22 个，按工具栏分组顺序）
     QAction *actBack_, *actForward_, *actUp_, *actRefresh_;
     QAction *actNewFile_, *actNewFolder_;
@@ -605,7 +611,12 @@ private:
 };
 ```
 - **选项卡拖拽同步**：监听 `QTabBar::tabMoved(from, to)`，同步 `tabs_` QList 与 QStackedWidget 中的 widget 位置（`stack_->insertWidget(to, w)` 重新定位已存在的 widget），并设置当前索引。
-- **pathChanged 索引查找**：`FileListModel::pathChanged` 信号 lambda 不捕获固定 index（拖拽后会失效），而是按 model 指针动态查找 `tabs_` 中的当前索引。
+- **pathChanged 索引查找**：`FileListModel::pathChanged` 信号 lambda 不捕获固定 index（拖拽后会失效），而是按 model 指针动态查找 `tabs_` 中的当前索引；同时在 lambda 中调用 `updateWatchedPaths()` 同步监视集合（覆盖 navigateTo 导航路径）。**注意**：addTab 中 `setPath` 发射该信号时 connect 尚未建立，故 addTab 末尾显式调用一次 `updateWatchedPaths()` 补上初始目录。
+- **文件变更自动刷新**（QFileSystemWatcher + 防抖 + 非可见 tab 延迟刷新）：
+  - 每面板一个 `QFileSystemWatcher` 监视所有选项卡当前目录（Linux 下基于 inotify，事件推送，空闲时零轮询开销）；`updateWatchedPaths()` 在 tab 增删、清空、路径变化时增量 diff 更新监视集合。
+  - `directoryChanged` 与内部 `FileOperations::directoryChanged` 统一进入防抖入口 `onDirectoryChanged(dir)`：路径经 `QDir::cleanPath` 规范化后累计到 `pendingDirs_` 并重启 300ms 单次 `debounceTimer_`（事件风暴期间持续重置，静默 300ms 后只刷新一次）。
+  - 防抖到期 `onDebounceTimeout()`：可见 tab 立即 `model->reload()`；非可见 tab 仅置 `dirty = true`。
+  - 补刷时机：切换 tab（`onTabChanged` → `flushDirtyActiveTab()`）与面板从隐藏恢复显示（`showEvent` → `flushDirtyActiveTab()`）。
 - **配置变更监听**：监听 `ConfigManager::configChanged`，按 section 分发：
   - `Panels` → 应用 `tabsClosable` 到 tabBar
   - `File_Browser` → 应用 `showHidden` 与 `dateTimeFormat` 到所有 model
@@ -1139,7 +1150,7 @@ FileOperations::copy(sources, dest)
         └─> QtConcurrent::run(copyRecursively, ...)
               ├─> 每块复制后 QMetaObject::invokeMethod(progress, lambda, QueuedConnection) 更新进度
               ├─> 检测 canceled → 关闭文件 + QFile::remove(dst) 删除不完整文件
-              └─> 完成后 emit directoryChanged(destDir) → PanelWidget::刷新该目录所有 model
+              └─> 完成后 emit directoryChanged(destDir) → PanelWidget::onDirectoryChanged 进入防抖管线（与外部变更统一处理）
 ```
 
 ### 4.6 FileManager1 D-Bus 请求处理

@@ -3,11 +3,14 @@
 
 #include "../panel/panel_id.h"
 
+#include <QSet>
 #include <QWidget>
 
 class QStackedWidget;
 class QMenu;
 class QPoint;
+class QFileSystemWatcher;
+class QTimer;
 
 namespace fm {
 
@@ -107,6 +110,11 @@ private slots:
     void onTabChanged(int index);
     void onOpenRequested(const QModelIndex &proxyIndex);
     void onParentDirRequested();
+    void onDirectoryChanged(const QString &dir); // 目录内容变化（防抖入口）
+    void onDebounceTimeout();                    // 防抖到期：刷新可见 tab，标记非可见 tab
+
+protected:
+    void showEvent(QShowEvent *event) override; // 面板重新显示时补刷活动选项卡
 
 private:
     struct TabData
@@ -116,6 +124,7 @@ private:
         FileListSortProxy *proxy = nullptr;
         QList<QString> history; // 导航历史
         int historyIndex = -1;  // 当前历史位置
+        bool dirty = false;     // 非可见期间内容已变化，待切换/显示时刷新
     };
 
     void createActions();
@@ -126,12 +135,19 @@ private:
     QString oppositePanelPath() const;
     bool oppositePanelVisible() const;
     QString currentDir() const;
+    void updateWatchedPaths();      // 按所有选项卡当前目录重设 watcher 的监视集合
+    void flushDirtyActiveTab();     // 活动选项卡若被标记过期则立即刷新
 
     PanelId id_;
     bool isActivePanel_ = false; // 是否为活动面板
     FileTabBar *tabBar_ = nullptr;
     QStackedWidget *stack_ = nullptr;
     QList<TabData> tabs_;
+
+    // 文件变更自动刷新（inotify 推送，空闲时零轮询开销）
+    QFileSystemWatcher *watcher_ = nullptr;
+    QTimer *debounceTimer_ = nullptr;   // 合并事件风暴（如批量复制）
+    QSet<QString> pendingDirs_;         // 防抖期间累计的发生变化的目录
 
     // 持久化动作
     QAction *actBack_ = nullptr;
