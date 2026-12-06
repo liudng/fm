@@ -3,6 +3,7 @@
 #include "../core/favorite_manager.h"
 
 #include <QAction>
+#include <QCollator>
 #include <QMenu>
 #include <QMouseEvent>
 
@@ -51,12 +52,21 @@ void FavoritesMenuController::refresh()
     }
 
     // 使用 FavoriteManager 获取收藏列表
-    const QStringList names = FavoriteManager::instance()->favoriteNames();
+    QStringList names = FavoriteManager::instance()->favoriteNames();
     if (names.isEmpty()) {
         auto *placeholder = favoritesMenu_->addAction(tr("(No favorites)"));
         placeholder->setEnabled(false);
         return;
     }
+
+    // 按名称首字符排序（本地化比较，忽略大小写；数字按数值比较，中英文均可正确排序）
+    QCollator collator;
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    collator.setNumericMode(true);
+    std::sort(names.begin(), names.end(),
+              [&collator](const QString &a, const QString &b) {
+                  return collator.compare(a, b) < 0;
+              });
 
     for (const QString &name : names) {
         auto *action = favoritesMenu_->addAction(name);
