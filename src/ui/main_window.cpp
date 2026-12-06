@@ -484,10 +484,16 @@ void MainWindow::onAddFavorite()
         state.panels[i].activeTabIndex = p->activeTabIndex();
     }
 
-    if (!FavoriteManager::instance()->addFavorite(name, state)) {
-        QMessageBox::warning(this, tr("Add Favorite"),
-                             tr("A favorite with this name already exists."));
+    // 同名收藏：提示是否覆盖；"否"取消保存，不做任何操作
+    const bool exists = FavoriteManager::instance()->favoriteNames().contains(name);
+    if (exists) {
+        const auto ret = QMessageBox::question(
+            this, tr("Add Favorite"),
+            tr("A favorite named \"%1\" already exists. Overwrite it?").arg(name),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (ret != QMessageBox::Yes) return;
     }
+    FavoriteManager::instance()->addFavorite(name, state, exists);
 }
 
 void MainWindow::onFavoriteTriggered(const QString &name)

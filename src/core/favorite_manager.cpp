@@ -39,7 +39,7 @@ QStringList FavoriteManager::favoriteNames() const
     return result;
 }
 
-bool FavoriteManager::addFavorite(const QString &name, const LayoutState &state)
+bool FavoriteManager::addFavorite(const QString &name, const LayoutState &state, bool overwrite)
 {
     if (name.isEmpty()) return false;
     const QString encoded = encodeName(name);
@@ -47,10 +47,13 @@ bool FavoriteManager::addFavorite(const QString &name, const LayoutState &state)
     auto *cfg = ConfigManager::instance();
     QStringList groups =
         cfg->value(QStringLiteral("Favorites"), QStringLiteral("groups")).toStringList();
-    if (groups.contains(encoded)) return false;
+    if (groups.contains(encoded)) {
+        if (!overwrite) return false;
+    } else {
+        groups.append(encoded);
+        cfg->setValue(QStringLiteral("Favorites"), QStringLiteral("groups"), groups);
+    }
 
-    groups.append(encoded);
-    cfg->setValue(QStringLiteral("Favorites"), QStringLiteral("groups"), groups);
     cfg->setValue(QStringLiteral("Favorites/") + encoded, QStringLiteral("data"),
                   SessionState::serialize(state));
     emit favoritesChanged();

@@ -23,8 +23,8 @@ public:
     QStringList favoriteNames() const;
 
     // 添加收藏：保存当前布局到 [Favorites/<name>]
-    // 名称重名返回 false
-    bool addFavorite(const QString &name, const LayoutState &state);
+    // 名称重名且 overwrite 为 false 时返回 false；overwrite 为 true 时覆盖同名收藏数据
+    bool addFavorite(const QString &name, const LayoutState &state, bool overwrite = false);
 
     // 删除收藏
     bool removeFavorite(const QString &name);

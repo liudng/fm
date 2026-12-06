@@ -635,25 +635,25 @@ Would you like to overwrite it?</source>
         <translation>卷操作失败</translation>
     </message>
     <message>
-        <location filename="../src/ui/main_window.cpp" line="344"/>
-        <location filename="../src/ui/main_window.cpp" line="370"/>
+        <location filename="../src/ui/main_window.cpp" line="460"/>
+        <location filename="../src/ui/main_window.cpp" line="491"/>
         <source>Add Favorite</source>
         <translation>添加收藏</translation>
     </message>
     <message>
-        <location filename="../src/ui/main_window.cpp" line="345"/>
+        <location filename="../src/ui/main_window.cpp" line="461"/>
         <source>Favorite name:</source>
         <translation>收藏名称：</translation>
     </message>
     <message>
-        <location filename="../src/ui/main_window.cpp" line="346"/>
+        <location filename="../src/ui/main_window.cpp" line="461"/>
         <source>New Favorite</source>
         <translation>新收藏</translation>
     </message>
     <message>
-        <location filename="../src/ui/main_window.cpp" line="371"/>
-        <source>A favorite with this name already exists.</source>
-        <translation>同名的收藏已存在。</translation>
+        <location filename="../src/ui/main_window.cpp" line="492"/>
+        <source>A favorite named &quot;%1&quot; already exists. Overwrite it?</source>
+        <translation>同名收藏“%1”已存在，是否覆盖？</translation>
     </message>
     <message>
         <location filename="../src/ui/main_window.cpp" line="440"/>
