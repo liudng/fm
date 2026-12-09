@@ -16,10 +16,32 @@
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QMessageBox>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QStyleFactory>
 
 namespace fm {
+
+namespace {
+
+// 代理样式：仅把 tooltip 唤醒延迟（QStyle::SH_ToolTip_WakeUpDelay，
+// Qt 默认 700ms）覆盖为 0，鼠标悬停立即显示 tooltip；
+// 其余所有行为转发给基础主题样式，视觉效果不变。
+class InstantToolTipStyle : public QProxyStyle {
+public:
+    using QProxyStyle::QProxyStyle;
+
+    int styleHint(StyleHint hint, const QStyleOption *option = nullptr,
+                  const QWidget *widget = nullptr,
+                  QStyleHintReturn *returnData = nullptr) const override
+    {
+        if (hint == SH_ToolTip_WakeUpDelay)
+            return 0;
+        return QProxyStyle::styleHint(hint, option, widget, returnData);
+    }
+};
+
+} // namespace
 
 FmApplication::FmApplication(int &argc, char **argv) : QApplication(argc, argv)
 {
@@ -76,7 +98,8 @@ bool FmApplication::initialize()
         cfg->value(QStringLiteral("UI"), QStringLiteral("theme"), QStringLiteral("Fusion"))
             .toString();
     if (!theme.isEmpty()) {
-        setStyle(theme);
+        // 包一层 InstantToolTipStyle：tooltip 无延迟显示，视觉仍为主题样式
+        setStyle(new InstantToolTipStyle(QStyleFactory::create(theme)));
     }
     applyIconTheme();
 
@@ -96,7 +119,7 @@ bool FmApplication::initialize()
             if (t.isEmpty())
                 setStyle(QString());
             else
-                setStyle(QStyleFactory::create(t));
+                setStyle(new InstantToolTipStyle(QStyleFactory::create(t)));
             applyIconTheme();
         }
     });
