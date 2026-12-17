@@ -26,6 +26,7 @@
 #include <QFileSystemWatcher>
 #include <QHeaderView>
 #include <QIcon>
+#include <QImage>
 #include <QItemSelection>
 #include <QMenu>
 #include <QMessageBox>
@@ -37,6 +38,38 @@
 #include <QVBoxLayout>
 
 namespace fm {
+
+namespace {
+
+// 工具栏动作主题图标：显式生成禁用态变体（灰度 + 45% 不透明度）。
+// Qt 对禁用图标的默认处理仅向调色板禁用文字色（浅灰）混合去饱和，
+// 对本身即浅灰/低饱和度的图标（如 breeze-dark）几乎无视觉差异，
+// 导致工具栏按钮（纯图标）的启用/禁用状态难以区分。
+QIcon themedIcon(const QString &name)
+{
+    const QIcon src = QIcon::fromTheme(name);
+    QIcon icon;
+    for (int s : {16, 22, 24, 32, 48, 64}) {
+        const QPixmap pm = src.pixmap(QSize(s, s));
+        if (pm.isNull()) continue;
+        icon.addPixmap(pm, QIcon::Normal);
+        QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < img.height(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                const QRgb rgb = img.pixel(x, y);
+                const int gray = qGray(rgb);
+                const int alpha = qAlpha(rgb) * 45 / 100;
+                img.setPixel(x, y, qRgba(gray, gray, gray, alpha));
+            }
+        }
+        icon.addPixmap(QPixmap::fromImage(img), QIcon::Disabled);
+    }
+    // 主题未命中（空图标）时原样返回
+    if (icon.availableSizes().isEmpty()) return src;
+    return icon;
+}
+
+} // namespace
 
 PanelWidget::PanelWidget(PanelId id, QWidget *parent) : QWidget(parent), id_(id)
 {
@@ -569,22 +602,22 @@ void PanelWidget::createActions()
     const auto sc = Qt::WidgetWithChildrenShortcut;
 
     // 导航
-    actBack_ = new QAction(QIcon::fromTheme(QStringLiteral("go-previous")), tr("&Back"), this);
+    actBack_ = new QAction(themedIcon(QStringLiteral("go-previous")), tr("&Back"), this);
     actBack_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Left));
     actBack_->setShortcutContext(sc);
     connect(actBack_, &QAction::triggered, this, &PanelWidget::navigateBack);
 
-    actForward_ = new QAction(QIcon::fromTheme(QStringLiteral("go-next")), tr("&Forward"), this);
+    actForward_ = new QAction(themedIcon(QStringLiteral("go-next")), tr("&Forward"), this);
     actForward_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Right));
     actForward_->setShortcutContext(sc);
     connect(actForward_, &QAction::triggered, this, &PanelWidget::navigateForward);
 
-    actUp_ = new QAction(QIcon::fromTheme(QStringLiteral("go-up")), tr("&Up"), this);
+    actUp_ = new QAction(themedIcon(QStringLiteral("go-up")), tr("&Up"), this);
     actUp_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Up));
     actUp_->setShortcutContext(sc);
     connect(actUp_, &QAction::triggered, this, &PanelWidget::navigateUp);
 
-    actHome_ = new QAction(QIcon::fromTheme(QStringLiteral("go-home")), tr("&Home"), this);
+    actHome_ = new QAction(themedIcon(QStringLiteral("go-home")), tr("&Home"), this);
     actHome_->setShortcutContext(sc);
     connect(actHome_, &QAction::triggered, this, [this]() {
         const QString home = QDir::homePath();
@@ -593,88 +626,88 @@ void PanelWidget::createActions()
 
     // 新建
     actNewFile_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("document-new")), tr("New &File"), this);
+        new QAction(themedIcon(QStringLiteral("document-new")), tr("New &File"), this);
     actNewFile_->setShortcutContext(sc);
     connect(actNewFile_, &QAction::triggered, this, &PanelWidget::onNewFile);
 
     actNewFolder_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("folder-new")), tr("New &Folder"), this);
+        new QAction(themedIcon(QStringLiteral("folder-new")), tr("New &Folder"), this);
     actNewFolder_->setShortcut(QKeySequence(Qt::Key_F7));
     actNewFolder_->setShortcutContext(sc);
     connect(actNewFolder_, &QAction::triggered, this, &PanelWidget::onNewFolder);
 
     actRefresh_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("view-refresh")), tr("&Refresh"), this);
+        new QAction(themedIcon(QStringLiteral("view-refresh")), tr("&Refresh"), this);
     actRefresh_->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     actRefresh_->setShortcutContext(sc);
     connect(actRefresh_, &QAction::triggered, this, &PanelWidget::refresh);
 
     // 文件操作
-    actOpen_ = new QAction(QIcon::fromTheme(QStringLiteral("document-open")), tr("&Open"), this);
+    actOpen_ = new QAction(themedIcon(QStringLiteral("document-open")), tr("&Open"), this);
     actOpen_->setShortcutContext(sc);
     connect(actOpen_, &QAction::triggered, this, &PanelWidget::onOpen);
 
-    actOpenWith_ = new QAction(QIcon::fromTheme(QStringLiteral("applications-other")),
+    actOpenWith_ = new QAction(themedIcon(QStringLiteral("applications-other")),
                                tr("Open &With..."), this);
     actOpenWith_->setShortcutContext(sc);
     connect(actOpenWith_, &QAction::triggered, this, &PanelWidget::onOpenWith);
 
     actRename_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("document-save-as")), tr("&Rename"), this);
+        new QAction(themedIcon(QStringLiteral("document-save-as")), tr("&Rename"), this);
     actRename_->setShortcut(QKeySequence(Qt::Key_F2));
     actRename_->setShortcutContext(sc);
     connect(actRename_, &QAction::triggered, this, &PanelWidget::onRename);
 
-    actCut_ = new QAction(QIcon::fromTheme(QStringLiteral("edit-cut")), tr("Cu&t"), this);
+    actCut_ = new QAction(themedIcon(QStringLiteral("edit-cut")), tr("Cu&t"), this);
     actCut_->setShortcut(QKeySequence::Cut);
     actCut_->setShortcutContext(sc);
     connect(actCut_, &QAction::triggered, this, &PanelWidget::onCut);
 
-    actCopy_ = new QAction(QIcon::fromTheme(QStringLiteral("edit-copy")), tr("&Copy"), this);
+    actCopy_ = new QAction(themedIcon(QStringLiteral("edit-copy")), tr("&Copy"), this);
     actCopy_->setShortcut(QKeySequence::Copy);
     actCopy_->setShortcutContext(sc);
     connect(actCopy_, &QAction::triggered, this, &PanelWidget::onCopy);
 
-    actPaste_ = new QAction(QIcon::fromTheme(QStringLiteral("edit-paste")), tr("&Paste"), this);
+    actPaste_ = new QAction(themedIcon(QStringLiteral("edit-paste")), tr("&Paste"), this);
     actPaste_->setShortcut(QKeySequence::Paste);
     actPaste_->setShortcutContext(sc);
     connect(actPaste_, &QAction::triggered, this, &PanelWidget::onPaste);
 
-    actCutToOpp_ = new QAction(QIcon::fromTheme(QStringLiteral("document-send")),
+    actCutToOpp_ = new QAction(themedIcon(QStringLiteral("document-send")),
                                tr("Cut to &Opposite"), this);
     actCutToOpp_->setShortcutContext(sc);
     connect(actCutToOpp_, &QAction::triggered, this, &PanelWidget::onCutToOpposite);
 
     actCopyToOpp_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("go-jump")), tr("Copy to O&pposite"), this);
+        new QAction(themedIcon(QStringLiteral("go-jump")), tr("Copy to O&pposite"), this);
     actCopyToOpp_->setShortcutContext(sc);
     connect(actCopyToOpp_, &QAction::triggered, this, &PanelWidget::onCopyToOpposite);
 
     actCopyPath_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("insert-link")), tr("Copy &Path"), this);
+        new QAction(themedIcon(QStringLiteral("insert-link")), tr("Copy &Path"), this);
     actCopyPath_->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
     actCopyPath_->setShortcutContext(sc);
     connect(actCopyPath_, &QAction::triggered, this, &PanelWidget::onCopyPath);
 
-    actCopyName_ = new QAction(QIcon::fromTheme(QStringLiteral("text-x-generic")),
+    actCopyName_ = new QAction(themedIcon(QStringLiteral("text-x-generic")),
                                tr("Copy File &Name"), this);
     actCopyName_->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N));
     actCopyName_->setShortcutContext(sc);
     connect(actCopyName_, &QAction::triggered, this, &PanelWidget::onCopyFileName);
 
     actTrash_ =
-        new QAction(QIcon::fromTheme(QStringLiteral("user-trash")), tr("Move to &Trash"), this);
+        new QAction(themedIcon(QStringLiteral("user-trash")), tr("Move to &Trash"), this);
     actTrash_->setShortcut(QKeySequence(Qt::Key_Delete));
     actTrash_->setShortcutContext(sc);
     connect(actTrash_, &QAction::triggered, this, &PanelWidget::onTrash);
 
-    actDelete_ = new QAction(QIcon::fromTheme(QStringLiteral("edit-delete")),
+    actDelete_ = new QAction(themedIcon(QStringLiteral("edit-delete")),
                              tr("&Delete Permanently"), this);
     actDelete_->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Delete));
     actDelete_->setShortcutContext(sc);
     connect(actDelete_, &QAction::triggered, this, &PanelWidget::onDeletePermanently);
 
-    actProperties_ = new QAction(QIcon::fromTheme(QStringLiteral("document-properties")),
+    actProperties_ = new QAction(themedIcon(QStringLiteral("document-properties")),
                                  tr("P&roperties"), this);
     actProperties_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Return));
     actProperties_->setShortcutContext(sc);
