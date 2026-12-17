@@ -123,6 +123,14 @@ void ConfigManager::ensureDefaultConfig()
     // [File_Operations]
     setValue(QStringLiteral("File_Operations"), QStringLiteral("chunkSizeMB"), 1); // 默认 1MB
 
+    // [Toolbar] - 工具栏分组显示开关（键=组 id，默认全显示）
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("navigate"), true);
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("create"), true);
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("open"), true);
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("clipboard"), true);
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("transfer"), true);
+    setValue(QStringLiteral("Toolbar"), QStringLiteral("delete"), true);
+
     // [File_Browser]
     setValue(QStringLiteral("File_Browser"), QStringLiteral("showHidden"), false);
     setValue(QStringLiteral("File_Browser"), QStringLiteral("dateTimeFormat"),

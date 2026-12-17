@@ -3,11 +3,13 @@
 
 #include "../panel/panel_id.h"
 
+#include <QList>
 #include <QSet>
 #include <QWidget>
 
 class QStackedWidget;
 class QMenu;
+class QAction;
 class QPoint;
 class QFileSystemWatcher;
 class QTimer;
@@ -21,6 +23,12 @@ class FileTabBar;
 class PanelContainer;
 struct TabState;
 struct FileItem;
+
+// 工具栏分组（id 与 [Toolbar] 配置键对应）
+struct ToolbarGroup {
+    QString id;
+    QList<QAction *> actions;
+};
 
 // 单个面板：选项卡栏 + 文件列表视图栈
 class PanelWidget : public QWidget
@@ -66,7 +74,10 @@ public:
     void showContextMenu(const QPoint &globalPos, bool hasSelection);
 
     // 持久化 QAction（用于工具栏与右键菜单共享）
-    QList<QAction *> toolbarActions() const;
+    // 工具栏分组动作（组 id 即 [Toolbar] 配置键）
+    QList<ToolbarGroup> toolbarGroups() const;
+    // 分组 id 列表（单一来源，供设置页枚举；顺序即默认显示顺序）
+    static QStringList toolbarGroupIds();
     void updateActionStates();
 
     // 活动面板状态

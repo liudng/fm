@@ -1261,6 +1261,41 @@ This action cannot be undone.</source>
         <translation> 像素</translation>
     </message>
     <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="99"/>
+        <source>Show groups:</source>
+        <translation>显示分组：</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="101"/>
+        <source>Navigation</source>
+        <translation>导航</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="102"/>
+        <source>Create New</source>
+        <translation>新建</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="103"/>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="104"/>
+        <source>Clipboard &amp; Rename</source>
+        <translation>剪贴板/重命名</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="105"/>
+        <source>Transfer to Opposite</source>
+        <translation>传输到对面</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="106"/>
+        <source>Delete &amp; Properties</source>
+        <translation>删除/属性</translation>
+    </message>
+    <message>
         <location filename="../src/dialogs/settings_pages.cpp" line="89"/>
         <source>Interface</source>
         <translation>界面</translation>

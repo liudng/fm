@@ -3,6 +3,7 @@
 #include "../core/column_manager.h"
 #include "../core/config_manager.h"
 #include "../core/shortcut_manager.h"
+#include "../panel/panel_widget.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -11,6 +12,7 @@
 #include <QDir>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -91,6 +93,27 @@ UiSettingsPage::UiSettingsPage(QObject *parent) : QObject(parent)
     toolbarIconSizeSpin_->setSingleStep(2);
     toolbarIconSizeSpin_->setSuffix(tr(" px"));
     toolbarLayout->addRow(tr("Button icon size:"), toolbarIconSizeSpin_);
+
+    // 分组显示开关（组 id 单一来源：PanelWidget::toolbarGroupIds()）
+    auto *groupsWidget = new QWidget;
+    auto *groupsLayout = new QGridLayout(groupsWidget);
+    groupsLayout->setContentsMargins(0, 0, 0, 0);
+    int grow = 0, gcol = 0;
+    for (const QString &id : PanelWidget::toolbarGroupIds()) {
+        QString text;
+        if (id == QStringLiteral("navigate")) text = tr("Navigation");
+        else if (id == QStringLiteral("create")) text = tr("Create New");
+        else if (id == QStringLiteral("open")) text = tr("Open");
+        else if (id == QStringLiteral("clipboard")) text = tr("Clipboard & Rename");
+        else if (id == QStringLiteral("transfer")) text = tr("Transfer to Opposite");
+        else if (id == QStringLiteral("delete")) text = tr("Delete & Properties");
+        else text = id;
+        auto *check = new QCheckBox(text);
+        toolbarGroupChecks_.insert(id, check);
+        groupsLayout->addWidget(check, grow, gcol);
+        if (++gcol == 2) { gcol = 0; ++grow; }
+    }
+    toolbarLayout->addRow(tr("Show groups:"), groupsWidget);
     layout->addWidget(toolbarBox);
 
     layout->addStretch(1);
@@ -113,6 +136,13 @@ void UiSettingsPage::load()
     origToolbarIconSize_ =
         cfg->value(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), 16).toInt();
     toolbarIconSizeSpin_->setValue(origToolbarIconSize_);
+
+    // 工具栏分组显示开关
+    for (auto it = toolbarGroupChecks_.constBegin(); it != toolbarGroupChecks_.constEnd(); ++it) {
+        const bool visible = cfg->value(QStringLiteral("Toolbar"), it.key(), true).toBool();
+        it.value()->setChecked(visible);
+        origToolbarGroupVisible_[it.key()] = visible;
+    }
 
     // 选择当前值
     for (int i = 0; i < langCombo_->count(); ++i) {
@@ -153,6 +183,15 @@ void UiSettingsPage::apply()
     if (iconSize != origToolbarIconSize_) {
         cfg->setValue(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), iconSize);
         origToolbarIconSize_ = iconSize;
+    }
+
+    // 工具栏分组显示开关：变化时写入，configChanged 会即时重建工具栏
+    for (auto it = toolbarGroupChecks_.constBegin(); it != toolbarGroupChecks_.constEnd(); ++it) {
+        const bool visible = it.value()->isChecked();
+        if (visible != origToolbarGroupVisible_.value(it.key(), true)) {
+            cfg->setValue(QStringLiteral("Toolbar"), it.key(), visible);
+            origToolbarGroupVisible_[it.key()] = visible;
+        }
     }
 }
 

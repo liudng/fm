@@ -38,10 +38,12 @@ private:
     QComboBox *themeCombo_ = nullptr;
     QComboBox *iconCombo_ = nullptr;
     QSpinBox *toolbarIconSizeSpin_ = nullptr;
+    QMap<QString, QCheckBox *> toolbarGroupChecks_; // 组 id -> 复选框
     QString origLang_;
     QString origTheme_;
     QString origIconTheme_;
     int origToolbarIconSize_ = 16;
+    QMap<QString, bool> origToolbarGroupVisible_; // 组 id -> 原始可见性
 };
 
 // === 面板设置页：活动面板 + 布局 + 显示面板 ===

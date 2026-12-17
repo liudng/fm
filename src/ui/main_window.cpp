@@ -81,6 +81,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
             applyPanelConfig();
         } else if (section == QStringLiteral("UI")) {
             applyUiConfig();
+        } else if (section == QStringLiteral("Toolbar")) {
+            updateToolbar();
         } else if (section == QStringLiteral("File_Browser")) {
             applyFileBrowserConfig();
         } else if (section == QStringLiteral("Favorites")) {
@@ -282,13 +284,17 @@ void MainWindow::updateToolbar()
     toolbar_->clear();
     auto *panel = panelContainer_->activePanel();
     if (!panel) return;
-    // 工具栏复用活动面板的持久化 QAction，状态随面板自动更新
-    for (QAction *action : panel->toolbarActions()) {
-        if (action) {
-            toolbar_->addAction(action);
-        } else {
-            toolbar_->addSeparator();
+    // 按功能分组显示工具栏动作，组间以分隔符隔开；
+    // 各组显示开关存于 [Toolbar]（键=组 id，默认显示）
+    auto *cfg = ConfigManager::instance();
+    bool first = true;
+    for (const ToolbarGroup &group : panel->toolbarGroups()) {
+        if (!cfg->value(QStringLiteral("Toolbar"), group.id, true).toBool()) continue;
+        if (!first) toolbar_->addSeparator();
+        for (QAction *action : group.actions) {
+            if (action) toolbar_->addAction(action);
         }
+        first = false;
     }
 }
 

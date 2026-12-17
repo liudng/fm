@@ -766,15 +766,25 @@ void PanelWidget::createActions()
     updateActionStates();
 }
 
-QList<QAction *> PanelWidget::toolbarActions() const
+QStringList PanelWidget::toolbarGroupIds()
 {
-    // 顺序：后退、前进、向上、家、刷新 | 新建文件、新建文件夹 | 打开、打开...
-    // | 重命名、剪切、复制、粘贴、剪切到对面、复制到对面、复制路径、复制文件名
-    // | 移到回收站、彻底删除、属性
-    return {actBack_,     actForward_,   actUp_,   actHome_,  actRefresh_,  nullptr,
-            actNewFile_,  actNewFolder_, nullptr,  actOpen_,  actOpenWith_, nullptr,
-            actRename_,   actCut_,       actCopy_, actPaste_, actCutToOpp_, actCopyToOpp_,
-            actCopyPath_, actCopyName_,  nullptr,  actTrash_, actDelete_,   actProperties_};
+    // 顺序即默认显示顺序；与 toolbarGroups() 一一对应
+    return {QStringLiteral("navigate"), QStringLiteral("create"), QStringLiteral("open"),
+            QStringLiteral("clipboard"), QStringLiteral("transfer"),
+            QStringLiteral("delete")};
+}
+
+QList<ToolbarGroup> PanelWidget::toolbarGroups() const
+{
+    // 分组：导航 | 新建 | 打开 | 剪贴板/重命名 | 传输到对面 | 删除/属性
+    return {
+        {QStringLiteral("navigate"), {actBack_, actForward_, actUp_, actHome_, actRefresh_}},
+        {QStringLiteral("create"),   {actNewFile_, actNewFolder_}},
+        {QStringLiteral("open"),     {actOpen_, actOpenWith_}},
+        {QStringLiteral("clipboard"), {actRename_, actCut_, actCopy_, actPaste_}},
+        {QStringLiteral("transfer"), {actCutToOpp_, actCopyToOpp_, actCopyPath_, actCopyName_}},
+        {QStringLiteral("delete"),   {actTrash_, actDelete_, actProperties_}},
+    };
 }
 
 void PanelWidget::updateActionStates()
