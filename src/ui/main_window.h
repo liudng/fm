@@ -71,6 +71,7 @@ private:
     void restoreSession();
     void applyPanelConfig();       // 从 [Panels] 应用面板配置
     void applyFileBrowserConfig(); // 从 [File_Browser] 应用浏览器配置
+    void applyUiConfig();          // 从 [UI] 应用界面配置（工具栏图标大小）
     void bringToFront();           // 取消最小化并置前激活（D-Bus 外部唤起时）
 
     PanelContainer *panelContainer_ = nullptr;

@@ -83,6 +83,16 @@ UiSettingsPage::UiSettingsPage(QObject *parent) : QObject(parent)
     iconLayout->addRow(tr("Icon theme:"), iconCombo_);
     layout->addWidget(iconBox);
 
+    // 工具栏
+    auto *toolbarBox = new QGroupBox(tr("Toolbar"));
+    auto *toolbarLayout = new QFormLayout(toolbarBox);
+    toolbarIconSizeSpin_ = new QSpinBox;
+    toolbarIconSizeSpin_->setRange(8, 64);
+    toolbarIconSizeSpin_->setSingleStep(2);
+    toolbarIconSizeSpin_->setSuffix(tr(" px"));
+    toolbarLayout->addRow(tr("Button icon size:"), toolbarIconSizeSpin_);
+    layout->addWidget(toolbarBox);
+
     layout->addStretch(1);
 }
 
@@ -100,6 +110,9 @@ void UiSettingsPage::load()
                      .toString();
     origIconTheme_ =
         cfg->value(QStringLiteral("UI"), QStringLiteral("iconTheme"), QString()).toString();
+    origToolbarIconSize_ =
+        cfg->value(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), 16).toInt();
+    toolbarIconSizeSpin_->setValue(origToolbarIconSize_);
 
     // 选择当前值
     for (int i = 0; i < langCombo_->count(); ++i) {
@@ -134,6 +147,13 @@ void UiSettingsPage::apply()
     origLang_ = lang;
     origTheme_ = theme;
     origIconTheme_ = iconTheme;
+
+    // 工具栏图标大小：变化时写入，configChanged 会即时生效
+    const int iconSize = toolbarIconSizeSpin_->value();
+    if (iconSize != origToolbarIconSize_) {
+        cfg->setValue(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), iconSize);
+        origToolbarIconSize_ = iconSize;
+    }
 }
 
 // ============ PanelSettingsPage ============

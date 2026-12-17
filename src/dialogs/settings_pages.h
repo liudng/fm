@@ -37,9 +37,11 @@ private:
     QComboBox *langCombo_ = nullptr;
     QComboBox *themeCombo_ = nullptr;
     QComboBox *iconCombo_ = nullptr;
+    QSpinBox *toolbarIconSizeSpin_ = nullptr;
     QString origLang_;
     QString origTheme_;
     QString origIconTheme_;
+    int origToolbarIconSize_ = 16;
 };
 
 // === 面板设置页：活动面板 + 布局 + 显示面板 ===

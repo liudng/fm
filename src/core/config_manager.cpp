@@ -111,6 +111,7 @@ void ConfigManager::ensureDefaultConfig()
     // [UI]
     setValue(QStringLiteral("UI"), QStringLiteral("language"), QStringLiteral("en"));
     setValue(QStringLiteral("UI"), QStringLiteral("theme"), QStringLiteral("Fusion"));
+    setValue(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), 16); // 工具栏按钮图标大小（像素）
 
     // [Panels]
     setValue(QStringLiteral("Panels"), QStringLiteral("orientation"),

@@ -43,10 +43,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     setWindowTitle(QStringLiteral("Dual-Pane File Manager"));
     resize(1280, 800);
 
-    // 工具栏
+    // 工具栏（按钮图标大小由 [UI] toolbarIconSize 控制，见 applyUiConfig）
     toolbar_ = addToolBar(QStringLiteral("Toolbar"));
     toolbar_->setMovable(false);
-    toolbar_->setIconSize(QSize(16, 16));
 
     // 双面板
     panelContainer_ = new PanelContainer(this);
@@ -80,6 +79,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(cfg, &ConfigManager::configChanged, this, [this](const QString &section) {
         if (section == QStringLiteral("Panels")) {
             applyPanelConfig();
+        } else if (section == QStringLiteral("UI")) {
+            applyUiConfig();
         } else if (section == QStringLiteral("File_Browser")) {
             applyFileBrowserConfig();
         } else if (section == QStringLiteral("Favorites")) {
@@ -91,9 +92,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(FileOperations::instance(), &FileOperations::operationFailed, this,
             [this](const QString &errorMsg) { ErrorDialog::show(this, errorMsg); });
 
-    // 应用初始配置（面板可见性、隐藏文件）
+    // 应用初始配置（面板可见性、隐藏文件、工具栏图标大小）
     applyPanelConfig();
     applyFileBrowserConfig();
+    applyUiConfig();
 
     refreshPanelActions();
 }
@@ -640,6 +642,14 @@ void MainWindow::applyFileBrowserConfig()
         auto *m = p->model();
         if (m) m->setShowHidden(showHidden);
     }
+}
+
+void MainWindow::applyUiConfig()
+{
+    const int iconSize = ConfigManager::instance()
+                             ->value(QStringLiteral("UI"), QStringLiteral("toolbarIconSize"), 16)
+                             .toInt();
+    if (toolbar_) toolbar_->setIconSize(QSize(iconSize, iconSize));
 }
 
 // === 帮助菜单 ===

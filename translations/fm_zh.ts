@@ -1246,6 +1246,21 @@ This action cannot be undone.</source>
         <translation>图标主题：</translation>
     </message>
     <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="85"/>
+        <source>Toolbar</source>
+        <translation>工具栏</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="92"/>
+        <source>Button icon size:</source>
+        <translation>按钮图标大小：</translation>
+    </message>
+    <message>
+        <location filename="../src/dialogs/settings_pages.cpp" line="89"/>
+        <source> px</source>
+        <translation> 像素</translation>
+    </message>
+    <message>
         <location filename="../src/dialogs/settings_pages.cpp" line="89"/>
         <source>Interface</source>
         <translation>界面</translation>
