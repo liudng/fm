@@ -1187,7 +1187,7 @@ void PanelWidget::onRename()
         }
     }
 
-    InputNameDialog dlg(tr("Rename"), tr("New name:"), item.name, this);
+    InputNameDialog dlg(tr("Rename"), tr("New name:"), item.name, true, this);
     dlg.setExistingNames(existing);
     if (dlg.exec() != QDialog::Accepted) return;
     const QString newName = dlg.name();
@@ -1233,7 +1233,7 @@ void PanelWidget::onNewFile()
     const QString dir = currentDir();
     if (dir.isEmpty()) return;
     const QString defaultName = tr("New File");
-    InputNameDialog dlg(tr("New File"), tr("File name:"), defaultName, this);
+    InputNameDialog dlg(tr("New File"), tr("File name:"), defaultName, false, this);
 
     // 重名校验
     QStringList existing = QDir(dir).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
@@ -1250,7 +1250,7 @@ void PanelWidget::onNewFolder()
     const QString dir = currentDir();
     if (dir.isEmpty()) return;
     const QString defaultName = tr("New Folder");
-    InputNameDialog dlg(tr("New Folder"), tr("Folder name:"), defaultName, this);
+    InputNameDialog dlg(tr("New Folder"), tr("Folder name:"), defaultName, false, this);
 
     QStringList existing = QDir(dir).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
     dlg.setExistingNames(existing);

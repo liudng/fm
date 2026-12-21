@@ -11,7 +11,7 @@
 namespace fm {
 
 InputNameDialog::InputNameDialog(const QString &title, const QString &label,
-                                 const QString &defaultName, QWidget *parent)
+                                 const QString &defaultName, bool selectBaseName, QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle(title);
@@ -23,7 +23,14 @@ InputNameDialog::InputNameDialog(const QString &title, const QString &label,
     layout->addWidget(labelWidget);
 
     edit_ = new QLineEdit(defaultName, this);
-    edit_->selectAll();
+    // 重命名：只选中主文件名（保留点与扩展名）；隐藏文件（如 ".bashrc"）全选
+    if (selectBaseName) {
+        const int dot = defaultName.lastIndexOf(QLatin1Char('.'));
+        if (dot > 0) edit_->setSelection(0, dot);
+        else edit_->selectAll();
+    } else {
+        edit_->selectAll();
+    }
     layout->addWidget(edit_);
 
     hintLabel_ = new QLabel(this);

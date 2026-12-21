@@ -16,8 +16,9 @@ class InputNameDialog : public QDialog
 {
     Q_OBJECT
 public:
+    // selectBaseName：初始只选中主文件名（不含点与扩展名），用于重命名场景
     InputNameDialog(const QString &title, const QString &label, const QString &defaultName,
-                    QWidget *parent = nullptr);
+                    bool selectBaseName = false, QWidget *parent = nullptr);
 
     QString name() const;
 
