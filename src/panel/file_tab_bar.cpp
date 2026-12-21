@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QStyle>
+#include <QStyleOptionTab>
 
 namespace fm {
 
@@ -104,6 +105,26 @@ void FileTabBar::mouseMoveEvent(QMouseEvent *event)
 void FileTabBar::paintEvent(QPaintEvent *event)
 {
     QTabBar::paintEvent(event);
+
+    // 活动 tab 标题加粗：QTabBar 无逐 tab 字体 API，
+    // 先用原样式重绘该 tab（不带文字）以覆盖原有文字，再用粗体绘制标题
+    const int cur = currentIndex();
+    if (cur >= 0) {
+        QStyleOptionTab opt;
+        initStyleOption(&opt, cur);
+        if (!opt.text.isEmpty()) {
+            const QString text = opt.text;
+            QFont bold = font();
+            bold.setBold(true);
+            opt.text.clear();
+            opt.fontMetrics = QFontMetrics(bold);
+            QPainter p(this);
+            p.setFont(bold);
+            style()->drawControl(QStyle::CE_TabBarTab, &opt, &p, this);
+            opt.text = text;
+            style()->drawControl(QStyle::CE_TabBarTabLabel, &opt, &p, this);
+        }
+    }
 
     // 在最后一个选项卡右侧绘制 "+" 新建按钮图标
     // 使用标准图标名 tab-new（兼容 gnome-icon-theme）
