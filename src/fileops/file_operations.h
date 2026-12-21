@@ -26,8 +26,8 @@ public:
     void deletePermanently(const QList<QUrl> &sources);
     // 从剪贴板粘贴到 destDir
     void pasteFromClipboard(const QString &destDir);
-    // 重命名
-    void rename(const QUrl &target, const QString &newName);
+    // 重命名（成功返回 true）
+    bool rename(const QUrl &target, const QString &newName);
     // 新建文件
     void createFile(const QString &dir, const QString &defaultName);
     // 新建文件夹

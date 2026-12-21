@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QSet>
+#include <QStringList>
 #include <QWidget>
 
 class QStackedWidget;
@@ -159,6 +160,10 @@ private:
     QFileSystemWatcher *watcher_ = nullptr;
     QTimer *debounceTimer_ = nullptr;   // 合并事件风暴（如批量复制）
     QSet<QString> pendingDirs_;         // 防抖期间累计的发生变化的目录
+
+    // 重命名后待恢复的选中（防抖刷新 reset 模型会清空选中，刷新完成后按名字重新选中）
+    QStringList pendingSelectionNames_;
+    QString pendingSelectionDir_;
 
     // 持久化动作
     QAction *actBack_ = nullptr;

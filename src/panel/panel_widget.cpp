@@ -453,6 +453,8 @@ void PanelWidget::navigateTo(const QString &path, bool addHistory)
     if (idx < 0 || idx >= tabs_.size()) return;
     auto &td = tabs_[idx];
     td.model->setPath(path);
+    // 导航离开后，待恢复的选中不再有意义
+    pendingSelectionNames_.clear();
     if (addHistory) {
         // 截断前进历史
         while (td.history.size() > td.historyIndex + 1) td.history.removeLast();
@@ -547,6 +549,13 @@ void PanelWidget::onDebounceTimeout()
         if (!pendingDirs_.contains(QDir::cleanPath(td.model->path()))) continue;
         if (td.view && td.view->isVisible()) {
             td.model->reload(); // 可见 tab：立即刷新
+            // 重命名后恢复选中（模型 reset 已清空选中）
+            if (!pendingSelectionNames_.isEmpty()
+                && QDir::cleanPath(td.model->path()) == pendingSelectionDir_
+                && td.view == listView()) {
+                selectItems(pendingSelectionNames_);
+                pendingSelectionNames_.clear();
+            }
         } else {
             td.dirty = true; // 非可见 tab：仅标记，切换/面板显示时补刷
         }
@@ -562,6 +571,12 @@ void PanelWidget::flushDirtyActiveTab()
     if (td.dirty && td.model) {
         td.dirty = false;
         td.model->reload();
+        // 重命名后防抖期间切走了 tab：切回补刷后恢复选中
+        if (!pendingSelectionNames_.isEmpty()
+            && QDir::cleanPath(td.model->path()) == pendingSelectionDir_) {
+            selectItems(pendingSelectionNames_);
+            pendingSelectionNames_.clear();
+        }
     }
 }
 
@@ -1178,7 +1193,11 @@ void PanelWidget::onRename()
     const QString newName = dlg.name();
     if (newName.isEmpty() || newName == item.name) return;
 
-    FileOperations::instance()->rename(QUrl::fromLocalFile(item.absolutePath), newName);
+    if (!FileOperations::instance()->rename(QUrl::fromLocalFile(item.absolutePath), newName))
+        return;
+    // 防抖刷新会 reset 模型并清空选中：记录新名字，刷新完成后重新选中该行
+    pendingSelectionNames_ = QStringList{newName};
+    pendingSelectionDir_ = QDir::cleanPath(QFileInfo(item.absolutePath).absolutePath());
 }
 
 void PanelWidget::onProperties()

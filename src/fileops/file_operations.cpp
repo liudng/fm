@@ -81,7 +81,7 @@ void FileOperations::pasteFromClipboard(const QString &destDir)
     }
 }
 
-void FileOperations::rename(const QUrl &target, const QString &newName)
+bool FileOperations::rename(const QUrl &target, const QString &newName)
 {
     const QString src = target.toLocalFile();
     const QFileInfo fi(src);
@@ -89,14 +89,15 @@ void FileOperations::rename(const QUrl &target, const QString &newName)
 
     if (QFileInfo::exists(dst)) {
         ErrorDialog::show(nullptr, tr("Name already exists: %1").arg(newName));
-        return;
+        return false;
     }
     if (!QFile::rename(src, dst)) {
         ErrorDialog::show(nullptr, tr("Cannot rename: %1").arg(src));
-        return;
+        return false;
     }
     emit directoryChanged(fi.absolutePath());
     emit operationCompleted();
+    return true;
 }
 
 void FileOperations::createFile(const QString &dir, const QString &name)
